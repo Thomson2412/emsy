@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Emsy.Contracts/Emsy.Contracts.csproj" />
+    <Project Path="src/Emsy.Ems/Emsy.Ems.csproj" />
+    <Project Path="src/Emsy.Simulator/Emsy.Simulator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Emsy.Specs/Emsy.Specs.csproj" />
+  </Folder>
+</Solution>

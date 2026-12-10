@@ -576,3 +576,131 @@ The example values are the ones from the requirements: 100 kW import limit, 100 
 I haven't run these through a Gherkin parser yet; that check happens once the step bindings exist. There's no test project yet either. When you create the Reqnroll project, move these files into its Features/ folder, or point the .csproj at features/.
 
 Requirement and design phase done. Now up to dev env setup and implementation in last hour
+
+Tuesday 08-12-2026 ~min
+
+AI prompt: Create me a nix dev env flake that activates with direnv .envrc. This should contain C# dotnet with reqnroll so we can implement and run the bdd test
+Reply:
+The dev environment is ready. Run direnv allow once in the project folder, and the shell will load automatically from then on.
+
+I checked it with a throwaway project: a Reqnroll scenario built and passed with dotnet test inside the shell. I deleted that project afterwards.
+
+Files:
+
+flake.nix: a dev shell with the .NET 10 SDK (the current LTS, dotnet 10.0.404). It also sets DOTNET_ROOT so IDE tooling can find the SDK, and turns off .NET telemetry.
+.envrc: just use flake. Your system already has nix-direnv, so the shell is cached and only rebuilds when the flake changes.
+flake.lock: pins nixpkgs so everyone gets the same SDK version.
+.gitignore: now ignores .direnv/ and result.
+Reqnroll comes from NuGet, not Nix. It's a package reference in the test project. When you create the test project inside the shell, add it with:
+
+dotnet new xunit -n Emsy.Specs
+dotnet add Emsy.Specs package Reqnroll.xUnit
+
+dotnet new xunit -n Emsy.Specs
+dotnet add Emsy.Specs package Reqnroll.xUnit
+The NuGet package currently resolves to version 3.3.4. Then move the files from features/ into that project. You don't need any extra tools; the step bindings are plain C#.
+
+I staged flake.nix, .envrc, flake.lock and .gitignore, because a flake can only see files that git tracks. Nothing is committed yet.
+
+
+AI prompt: Setup the the project structure, no need for real implementation yet
+Reply:
+The project structure is set up and builds inside the dev shell. dotnet test finds all 36 scenarios, and all of them fail because no step definitions exist yet. That's the expected red starting point for BDD.
+
+
+Emsy.slnx
+src/
+  Emsy.Contracts/     shared HTTP routes and DTOs (grid load, SoC, setpoint)
+  Emsy.Ems/           console app
+    Devices/          IGridMeter, IBms, IPcs + HTTP client versions
+    Control/          PeakshaveController (pure calculation), ControlLoop, EmsOptions
+  Emsy.Simulator/     web app, one site model behind three device APIs
+    Site/             SiteModel, LoadProfile, SimulatorOptions
+tests/
+  Emsy.Specs/         Reqnroll + xUnit
+    Features/         your 4 feature files (moved from features/)
+    StepDefinitions/  one empty binding class per component
+Choices worth knowing:
+
+PeakshaveController is separate from ControlLoop. The controller is a pure function with no HTTP calls, so most of ems.feature can test it directly and quickly. Only the rate and console scenarios need the loop.
+The EMS talks to IGridMeter, IBms and IPcs interfaces. The specs can plug in fakes or the real SiteModel, so tests don't need HTTP.
+Emsy.Contracts stands in for the gRPC interface definition from your design notes: both processes use the same routes and DTOs.
+Stubs throw NotImplementedException, and the simulator's endpoints return 501 Not Implemented. Nothing has real logic yet.
+Default values match the requirements: 100 kW import limit, 100 kW max PCS power, 100 kWh capacity, 50% start SoC.
+Build warnings: there are 11, all of the same kind (CS9113, "parameter is unread"). They come from constructor parameters the stubs don't use yet and will go away as you implement them.
+
+Git:
+
+I moved the feature files with git mv, so they show as renames.
+.gitignore now also ignores the generated *.feature.cs files.
+The new projects are untracked and nothing is committed.
+
+AI prompt: Please give me all the decisions you made setting up this project and explain why
+Reply:
+Here's every decision I made while setting up the dev environment and the project structure. (Mine) marks choices I made on my own judgement; (yours) marks ones that implement something you'd already decided in RAW.md. Worth checking the "Mine" ones, especially the ones under "Worth revisiting" at the end.
+
+Dev environment (Nix)
+.NET 10 SDK (mine). It's the current LTS, so it's supported for three years. That's the best fit for an assignment that talks about 5 years of support.
+nixpkgs from nixos-unstable, pinned by flake.lock (mine). Unstable has the newest SDK, and the lock file keeps everyone on exactly the same version anyway.
+The flake supports Linux and macOS, x86 and ARM (mine). It costs nothing, and a reviewer may be on a Mac.
+DOTNET_ROOT is set (mine). Without it, dotnet tool, generated app executables and IDE extensions often can't find the SDK on Nix.
+Telemetry and the welcome banner are turned off (mine). That avoids sending usage data and keeps the shell output quiet.
+.envrc contains just use flake (yours). Your system already has nix-direnv, which caches the shell, so nothing more is needed.
+Reqnroll comes from NuGet, not Nix (mine). It's a library the test project references, not a tool. NuGet is the normal way to get it, and it keeps the version in the .csproj.
+I staged flake.nix, .envrc and flake.lock in git (mine). A flake can only see files git tracks, so the shell wouldn't build otherwise. I staged them but didn't commit.
+.gitignore additions (mine): .direnv/ and result (Nix output), and *.feature.cs (generated by Reqnroll on every build).
+Solution structure
+Two runnable apps: Emsy.Ems and Emsy.Simulator (yours). These are your HTTP-boundary decision and the single simulated "site" from the relationship check.
+A shared Emsy.Contracts project with routes and DTOs (mine, based on your gRPC note). Both sides use the same definitions, so the client and server can't drift apart. It's the lightweight version of "gRPC for a shared interface definition".
+One test project, Emsy.Specs, for all components (mine). There are 4 feature files and 36 scenarios; splitting them over several projects adds setup without any benefit at this size.
+The feature files moved into tests/Emsy.Specs/Features (mine). Reqnroll only generates tests for feature files inside the test project. I used git mv so the history follows them.
+One step-definition class per component (mine). It matches the feature files, so it's easy to find where a step is defined.
+.slnx solution format (mine, by default). It's what .NET 10 creates; it's a simpler XML format than the old .sln.
+No shared Directory.Build.props (mine). The project templates already set the same options everywhere. It's worth adding later if you want warnings treated as errors across all projects.
+Testing framework
+Reqnroll with xUnit (Reqnroll.xUnit) (mine). xUnit is the most common .NET test runner. I'd verified it works in the Nix shell before setting up the project.
+xUnit v2, not v3 (mine, by default). The template gave v2, and Reqnroll's main xUnit package targets v2. It works, so I didn't spend time on v3.
+Missing steps show as failures (Reqnroll's default, which I left alone). Reqnroll throws "pending", and xUnit reports that as failed. That gives an honest red-to-green list. You could change it so missing steps show as skipped instead.
+EMS design
+PeakshaveController is a pure function, separate from ControlLoop (mine). All the peakshave rules can be tested without HTTP, timers or fakes, so most of ems.feature runs instantly and deterministically. The loop only handles timing, input/output and the console.
+Device interfaces (IGridMeter, IBms, IPcs) with HTTP versions behind them (mine, following your "clear interfaces" decision). The EMS depends only on interfaces, so tests can plug in fakes or the real site model, and the HTTP clients can be swapped later (gRPC, Modbus) without touching the control logic.
+The interfaces are async and take a CancellationToken (mine). They make network calls in real use, and the loop has to be able to stop cleanly.
+IPcs has a get for the current setpoint (yours). It implements your decision to read the current setpoint from the PCS.
+ControlLoop writes to a TextWriter, not straight to Console (mine). The "every setpoint is shown on the console" scenario can then check the output; in the app it's simply Console.Out.
+EmsOptions holds the import limit, max PCS power and cycle interval (mine). These are the configurable values from the requirements, with the requirement defaults (100 kW, 100 kW, 1 s). Putting the interval there lets the rate scenario run quickly.
+RunCycleAsync is separate from RunAsync (mine). Scenarios can run exactly one cycle ("When the EMS runs a control cycle") without waiting on a timer.
+The EMS console app has no dependency-injection host (mine, for now). Its wiring is small, and a host adds setup you don't need within 3 hours.
+Simulator design
+Minimal API (the web template), not controllers (mine). It needs four endpoints, and a minimal API keeps them in a few lines.
+One SiteModel behind all three device APIs (yours). It implements the site-model decision from the relationship check. The grid = site load + battery formula and the battery-behind-the-meter assumption are noted in its comments.
+SiteModel.Advance(TimeSpan) moves time forward explicitly; there's no real clock (mine). The BMS scenarios ("60 kW for 60 seconds") run instantly and always give the same result. The simulator app will call it from a timer.
+SiteLoadKw can be set directly (mine). The grid meter scenarios ("Given the site load is 120 kW") can then set the load without going through a load profile.
+LoadProfile is a separate class (mine). The pattern of peaks and solar export is test-data-like content, and it stays out of the physics.
+SimulatorOptions holds the capacity and start SoC (yours, with your default values). These are the values the assignment doesn't give, which you listed as assumptions.
+API and stubs
+Routes /grid-meter/load, /bms/soc and /pcs/setpoint; GET to read, PUT to set the setpoint (mine). There's one resource per device, and PUT fits because setting the same setpoint twice has the same effect.
+Values are double in kW and %; DTOs are records (mine). double is simple and good enough for a simulation, and records are immutable data with value equality.
+Stubs throw NotImplementedException; endpoints return 501 Not Implemented (mine). You asked for no real implementation, and this way nothing passes by accident.
+I removed Class1.cs and UnitTest1.cs from the templates and kept appsettings.json and launchSettings.json (mine). The removed files were empty boilerplate. The kept ones will hold the simulator's configuration and port.
+Things I deliberately left out
+Behaviour when a read fails: you scoped it out.
+A Nix package or deployment for the apps: that's your "could have".
+Treating warnings as errors: the 11 current warnings are all unused parameters in the stubs.
+A Docker or container setup.
+Worth revisiting
+Decision 18 (xUnit v2): worth revisiting only if you want the newest test runner.
+Decision 16 (warnings as errors): with stricter settings shared across projects, code quality is more visible to the reviewers.
+Decision 2 (nixos-unstable): pinning to a release branch would match the "5 years of support" story better.
+
+Review of decision:
+- Latest dotnet LTS SDK, good
+- NixOS unstable, good for assingment, can use review IRL
+- NixOS systems being broad, fine for assignment, can use review IRL
+- DOTNET_ROOT set, good decision
+- Emsy.Contracts, good decision to have declared and sharable interface dininition, gRPC like
+- Emsy.Specs one test project, fine for assignment, do not like it for bigger IRL project, need to note this as desicion
+- Using xUnit, good desicion, seems the default common test runner, v2 for now is fine, can use review IRL
+- I like the interfaces design choice for testability and swapability
+- Warnings as errors, I like, fail as fast as possible
+- 
+
