@@ -701,6 +701,56 @@ Review of decision:
 - Emsy.Specs one test project, fine for assignment, do not like it for bigger IRL project, need to note this as desicion
 - Using xUnit, good desicion, seems the default common test runner, v2 for now is fine, can use review IRL
 - I like the interfaces design choice for testability and swapability
-- Warnings as errors, I like, fail as fast as possible
-- 
+- Warnings as errors, I like, fail as fast as possible  
+
+
+Now that we have the test in place it is time to let AI create the implementation
+AI prompt: Please create the implementation per component, adhere to BDD and run the test between implementation rounds and do not cheat
+Reply:
+All 36 scenarios pass, and the EMS and simulator work together over HTTP. I didn't change any feature file: every scenario passes as you wrote it.
+
+How each round went
+In every round I wrote the step definitions first, saw them fail, implemented the code, and then ran both that feature and the whole suite.
+
+Round	Before implementing	After	Full suite
+1. PCS	5 failing (not implemented)	5/5	5/36
+2. BMS	6 failing	6/6	11/36
+3. Grid meter	6 failing	6/6	17/36
+4. EMS	19 failing	19/19	36/36
+5. HTTP wiring	no scenarios cover it	checked with a live run	36/36
+Checking the tests aren't cheating: I broke the controller on purpose in two ways, ran the tests, and then put the code back.
+
+Ignoring the current setpoint made the 4 feedback scenarios fail.
+Removing the SoC limits made the 2 SoC scenarios fail.
+The tests catch exactly the mistakes they're meant to catch.
+
+What was built
+Simulator: separate classes for Pcs, Bms and GridMeter, joined in SiteModel. It's thread-safe, because the HTTP calls and the clock run at the same time.
+LoadProfile is a one-minute cycle: normal use, a peak, a smaller peak, quiet, then solar export.
+SiteClock moves the simulation forward.
+The simulator listens on port 5080.
+EMS: PeakshaveController does the calculation, and ControlLoop reads the three devices in parallel, sends the setpoint and prints it. There are HTTP clients for all three devices.
+Tests: in-memory fake devices in Support/FakeDevices.cs, and each step-definition class is limited to its own feature, because both the BMS and EMS features use the step "the State of Charge is X%".
+Not covered by any scenario
+I added these during implementation. They fall outside your requirements or features, so I'm listing them:
+
+Failed cycles are skipped, not fatal. If a cycle fails (for example because the simulator is down), the loop prints cycle failed: … and carries on; it doesn't crash. It doesn't send setpoint 0 and doesn't raise an alarm, in line with your scope decision.
+HTTP timeout of 800 ms, so a device that hangs can't stall the 1-second loop.
+TimeScale = 60 in the simulator: one real second counts as one minute of battery energy. Without it, the SoC would hardly move during a demo.
+Three environment variables configure the EMS: EMSY_SIMULATOR_URL, EMSY_IMPORT_LIMIT_KW and EMSY_MAX_PCS_POWER_KW.
+The HTTP layer has no automated tests. The endpoints, clients and both Program.cs files were only checked with the live run.
+Known simplifications (worth a line in the README)
+One-second lag after load changes. When the load changes, the grid shows the old battery power for one cycle (e.g. grid 85.0 just before the setpoint follows to −15). That's the normal lag of 1 Hz control.
+A full or empty battery still "moves" power in the simulator. The SoC stays between 0 and 100%, but the grid meter would still show the power. The EMS's SoC rules prevent this from happening in practice.
+No ramp rate and no conversion losses.
+How to run it
+
+dotnet run --project src/Emsy.Simulator   # terminal 1
+dotnet run --project src/Emsy.Ems         # terminal 2
+Nothing is committed.
+
+
+Now that there is an implementation in place that passes all test and runs. I'll use the remaining time ~20 minutes. To understand and go trough the implementation and change things were I feel the need. Also I'll use the time to create a good readme stating all decisions, achritecture and how to run the project.
+
+Since C# is currenlt not my native language I let AI make most decisions here. I'm not very opininated about the language.
 

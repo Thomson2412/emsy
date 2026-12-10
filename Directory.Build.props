@@ -1,0 +1,6 @@
+<Project>
+  <!-- Applies to every project in the solution: fail the build on any warning. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

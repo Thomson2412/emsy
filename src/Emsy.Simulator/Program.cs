@@ -1,14 +1,26 @@
 using Emsy.Contracts;
+using Emsy.Simulator.Site;
 
 // Simulator: one site model exposed as three separate device APIs (grid meter, BMS, PCS).
-// TODO: register SiteModel, advance it over time with the LoadProfile, wire the endpoints.
+// Options can be set in appsettings.json under "Simulator".
 
 var builder = WebApplication.CreateBuilder(args);
+
+var options = builder.Configuration.GetSection("Simulator").Get<SimulatorOptions>() ?? new SimulatorOptions();
+builder.Services.AddSingleton(options);
+builder.Services.AddSingleton<SiteModel>();
+builder.Services.AddSingleton<LoadProfile>();
+builder.Services.AddHostedService<SiteClock>();
+
 var app = builder.Build();
 
-app.MapGet(ApiRoutes.GridMeterLoad, () => Results.StatusCode(StatusCodes.Status501NotImplemented));
-app.MapGet(ApiRoutes.BmsStateOfCharge, () => Results.StatusCode(StatusCodes.Status501NotImplemented));
-app.MapGet(ApiRoutes.PcsSetpoint, () => Results.StatusCode(StatusCodes.Status501NotImplemented));
-app.MapPut(ApiRoutes.PcsSetpoint, (SetpointDto _) => Results.StatusCode(StatusCodes.Status501NotImplemented));
+app.MapGet(ApiRoutes.GridMeterLoad, (SiteModel site) => new GridLoadDto(site.GridLoadKw));
+app.MapGet(ApiRoutes.BmsStateOfCharge, (SiteModel site) => new StateOfChargeDto(site.StateOfChargePercent));
+app.MapGet(ApiRoutes.PcsSetpoint, (SiteModel site) => new SetpointDto(site.SetpointKw));
+app.MapPut(ApiRoutes.PcsSetpoint, (SetpointDto dto, SiteModel site) =>
+{
+    site.SetSetpointKw(dto.SetpointKw);
+    return Results.NoContent();
+});
 
 app.Run();
