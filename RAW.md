@@ -3,16 +3,16 @@ Monday 07-12-2026 ~ 5min
 First start with a brain dump in somewhat MoSCoW
 
 - Must have
-  - [ ] Good documentation of thought process (every step)
+  - [x] Good documentation of thought process (every step)
     - [x] Requirements extracted from assignment
-  - [ ] BDD feature files of all (functional) requirements
-  - [ ] BDD Implemented in C#
+  - [x] BDD feature files of all (functional) requirements
+  - [x] BDD Implemented in C#
   - [x] Diagram of proposed architecture (Before implementation)
-    - [ ] Dev env with nix
+    - [x] Dev env with nix
   - [x] Think about infrastructure at scale
 - Should have
   - [ ] BDD test report
-  - [ ] Quick setup, build and deploy off application, with nix
+  - [x] Quick setup, build and deploy off application, with nix
 - Could have
   - [ ] Deployment on 500 "devices" with nix ofc ;)
 
@@ -351,7 +351,7 @@ Simulation requirements:
     - a peak above the import limit (shows peakshaving)
     - a period of export, e.g. solar surplus (shows charging)
 - Assumptions (values not given in the assignment)
-  - Battery capacity: e.g. 200 kWh
+  - Battery capacity: e.g. 100 kWh
   - Max PCS power: e.g. 100 kW charge/discharge
   - Start SoC: e.g. 50%
 
@@ -436,7 +436,7 @@ Simulation requirements:
     - a peak above the import limit (shows peakshaving)
     - a period of export, e.g. solar surplus (shows charging)
 - Assumptions (values not given in the assignment)
-  - Battery capacity: e.g. 200 kWh
+  - Battery capacity: e.g. 100 kWh
   - Max PCS power: e.g. 100 kW charge/discharge
   - Start SoC: e.g. 50%
 
@@ -577,7 +577,7 @@ I haven't run these through a Gherkin parser yet; that check happens once the st
 
 Requirement and design phase done. Now up to dev env setup and implementation in last hour
 
-Tuesday 08-12-2026 ~min
+Thursday 10-12-2026 ~40min
 
 AI prompt: Create me a nix dev env flake that activates with direnv .envrc. This should contain C# dotnet with reqnroll so we can implement and run the bdd test
 Reply:
@@ -602,24 +602,22 @@ The NuGet package currently resolves to version 3.3.4. Then move the files from 
 
 I staged flake.nix, .envrc, flake.lock and .gitignore, because a flake can only see files that git tracks. Nothing is committed yet.
 
-
 AI prompt: Setup the the project structure, no need for real implementation yet
 Reply:
 The project structure is set up and builds inside the dev shell. dotnet test finds all 36 scenarios, and all of them fail because no step definitions exist yet. That's the expected red starting point for BDD.
 
-
 Emsy.slnx
 src/
-  Emsy.Contracts/     shared HTTP routes and DTOs (grid load, SoC, setpoint)
-  Emsy.Ems/           console app
-    Devices/          IGridMeter, IBms, IPcs + HTTP client versions
-    Control/          PeakshaveController (pure calculation), ControlLoop, EmsOptions
-  Emsy.Simulator/     web app, one site model behind three device APIs
-    Site/             SiteModel, LoadProfile, SimulatorOptions
+Emsy.Contracts/ shared HTTP routes and DTOs (grid load, SoC, setpoint)
+Emsy.Ems/ console app
+Devices/ IGridMeter, IBms, IPcs + HTTP client versions
+Control/ PeakshaveController (pure calculation), ControlLoop, EmsOptions
+Emsy.Simulator/ web app, one site model behind three device APIs
+Site/ SiteModel, LoadProfile, SimulatorOptions
 tests/
-  Emsy.Specs/         Reqnroll + xUnit
-    Features/         your 4 feature files (moved from features/)
-    StepDefinitions/  one empty binding class per component
+Emsy.Specs/ Reqnroll + xUnit
+Features/ your 4 feature files (moved from features/)
+StepDefinitions/ one empty binding class per component
 Choices worth knowing:
 
 PeakshaveController is separate from ControlLoop. The controller is a pure function with no HTTP calls, so most of ems.feature can test it directly and quickly. Only the rate and console scenarios need the loop.
@@ -632,7 +630,7 @@ Build warnings: there are 11, all of the same kind (CS9113, "parameter is unread
 Git:
 
 I moved the feature files with git mv, so they show as renames.
-.gitignore now also ignores the generated *.feature.cs files.
+.gitignore now also ignores the generated \*.feature.cs files.
 The new projects are untracked and nothing is committed.
 
 AI prompt: Please give me all the decisions you made setting up this project and explain why
@@ -648,7 +646,7 @@ Telemetry and the welcome banner are turned off (mine). That avoids sending usag
 .envrc contains just use flake (yours). Your system already has nix-direnv, which caches the shell, so nothing more is needed.
 Reqnroll comes from NuGet, not Nix (mine). It's a library the test project references, not a tool. NuGet is the normal way to get it, and it keeps the version in the .csproj.
 I staged flake.nix, .envrc and flake.lock in git (mine). A flake can only see files git tracks, so the shell wouldn't build otherwise. I staged them but didn't commit.
-.gitignore additions (mine): .direnv/ and result (Nix output), and *.feature.cs (generated by Reqnroll on every build).
+.gitignore additions (mine): .direnv/ and result (Nix output), and \*.feature.cs (generated by Reqnroll on every build).
 Solution structure
 Two runnable apps: Emsy.Ems and Emsy.Simulator (yours). These are your HTTP-boundary decision and the single simulated "site" from the relationship check.
 A shared Emsy.Contracts project with routes and DTOs (mine, based on your gRPC note). Both sides use the same definitions, so the client and server can't drift apart. It's the lightweight version of "gRPC for a shared interface definition".
@@ -693,6 +691,7 @@ Decision 16 (warnings as errors): with stricter settings shared across projects,
 Decision 2 (nixos-unstable): pinning to a release branch would match the "5 years of support" story better.
 
 Review of decision:
+
 - Latest dotnet LTS SDK, good
 - NixOS unstable, good for assingment, can use review IRL
 - NixOS systems being broad, fine for assignment, can use review IRL
@@ -701,8 +700,7 @@ Review of decision:
 - Emsy.Specs one test project, fine for assignment, do not like it for bigger IRL project, need to note this as desicion
 - Using xUnit, good desicion, seems the default common test runner, v2 for now is fine, can use review IRL
 - I like the interfaces design choice for testability and swapability
-- Warnings as errors, I like, fail as fast as possible  
-
+- Warnings as errors, I like, fail as fast as possible
 
 Now that we have the test in place it is time to let AI create the implementation
 AI prompt: Please create the implementation per component, adhere to BDD and run the test between implementation rounds and do not cheat
@@ -712,13 +710,14 @@ All 36 scenarios pass, and the EMS and simulator work together over HTTP. I didn
 How each round went
 In every round I wrote the step definitions first, saw them fail, implemented the code, and then ran both that feature and the whole suite.
 
-Round	Before implementing	After	Full suite
-1. PCS	5 failing (not implemented)	5/5	5/36
-2. BMS	6 failing	6/6	11/36
-3. Grid meter	6 failing	6/6	17/36
-4. EMS	19 failing	19/19	36/36
-5. HTTP wiring	no scenarios cover it	checked with a live run	36/36
-Checking the tests aren't cheating: I broke the controller on purpose in two ways, ran the tests, and then put the code back.
+Round Before implementing After Full suite
+
+1. PCS 5 failing (not implemented) 5/5 5/36
+2. BMS 6 failing 6/6 11/36
+3. Grid meter 6 failing 6/6 17/36
+4. EMS 19 failing 19/19 36/36
+5. HTTP wiring no scenarios cover it checked with a live run 36/36
+   Checking the tests aren't cheating: I broke the controller on purpose in two ways, ran the tests, and then put the code back.
 
 Ignoring the current setpoint made the 4 feedback scenarios fail.
 Removing the SoC limits made the 2 SoC scenarios fail.
@@ -745,12 +744,66 @@ A full or empty battery still "moves" power in the simulator. The SoC stays betw
 No ramp rate and no conversion losses.
 How to run it
 
-dotnet run --project src/Emsy.Simulator   # terminal 1
-dotnet run --project src/Emsy.Ems         # terminal 2
+dotnet run --project src/Emsy.Simulator # terminal 1
+dotnet run --project src/Emsy.Ems # terminal 2
 Nothing is committed.
 
+Thursday 10-12-2026 ~20min
 
 Now that there is an implementation in place that passes all test and runs. I'll use the remaining time ~20 minutes. To understand and go trough the implementation and change things were I feel the need. Also I'll use the time to create a good readme stating all decisions, achritecture and how to run the project.
 
 Since C# is currenlt not my native language I let AI make most decisions here. I'm not very opininated about the language.
+
+What I want to drive home from the way I did this exersise is that requirements are importent. This is the reason I spent 2/3 of the assiment time on getting the requirements and designs in place. When creating something in real life, these are the points were discusion needs to take place before implementation (not meaning they should not happen during implentation). This should make sure disucion is limited suring implementation and when there are any doubts you can refer back to the requirements and see why certain decisions have been made. Also, in this time where AI is doing more of our work then ever having clear requirements help and help creating good tests.
+
+BDD test do not replace unit test, you can decide on what level you want to implemnt them. For this size project I decided not to have low level unit test
+
+Refelction on the assingment:
+I like the way I worked with creating requirements. I think those are really important and creates a good base for discusion and architature design. Because of the time constraint I let AI take the wheel mostly for the implementation part, I did not like this that much. This creates a bigger review burden that can be quite taxing. If I would to it again I would like to split it more 50/50.
+
+AI promt: Create a README for me that has a short summary in the begining of the assingment, requiremnts extracted of the assingment, desing made and explicitly talk about the decisions in the appoeach of this assingment. After wards explain how to run and test and the program itself. Get this information from RAW.md
+Reply:
+Written for: the iwell reviewers reading your assignment.
+
+I wrote README.md in your voice (first person), from RAW.md, and checked the values it quotes against the code. It's in this order:
+
+Summary of the assignment, including the 120 kW peakshave example.
+Approach and process: your time log (about 3 hours in total), your MoSCoW plan, and how you used AI.
+Requirements: your final v3 version, with the assumptions labelled.
+Design: both Mermaid diagrams, plus the project structure.
+Decisions: process, architecture and tooling, each with its reason, then the trade-offs.
+Running the program, with real example output from the live run and the configuration options.
+Testing: all tests, one feature, or one scenario.
+Reflection: your closing note on requirements vs. letting AI do the implementation.
+Things you should know before sending it:
+
+The infrastructure and life-cycle section is missing, and the assignment requires it. It covers software updates, OS patching, observability, security and 5 years of support. Your MoSCoW list marks it done, but RAW.md has no actual thoughts on it, so I didn't write them for you. Write it yourself, or ask me for a draft based on your Nix angle that you can then edit.
+Battery capacity is 100 kWh in the README, not 200 kWh. Your v3 requirements say "e.g. 200 kWh", but the code and the feature files use 100, so the README follows the code. Update RAW.md if you care about the difference.
+"Warnings as errors" isn't in the README. You liked the idea in your review of my setup decisions, but it was never set up in the project. Either set it up or leave it out, as I did.
+The "BDD test report" should-have is still unchecked, so the README doesn't claim it.
+Failure behaviour is described as it actually works. Your requirements call it out of scope, while the code prints cycle failed and keeps going. The README says both.
+Nothing is committed.
+
+I missed the The infrastructure and life-cycle section is missing
+
+For the infrastructure I would heavely rely on nix and NixOS anywhere. Nix is declaretive and repoduceble, and can be rolled out remotely, proving a update mechanism. I would setup a grafana dashboard that would have a dashboard that only signles when there is anomaly as a main page. I would setup Nebula as a VPN serivce and have the keymanagemt also done decraltively and using SOPS.
+
+AI Prompt: I added a short bit on infrastucture and lifecycle Update the e.g 200kW. Add warnings as errros add no BBD reporrt deu to lack of time. Be clear that failure was out of scope but still has been implemented by AI
+Reply:
+I made all four changes:
+
+Battery capacity: RAW.md now says "e.g. 100 kWh", which matches the code and the README.
+Warnings as errors: turned on for every project through a new Directory.Build.props. I confirmed all 4 projects pick it up. The build has 0 warnings and all 36 tests still pass.
+README, Tooling section: there's a new bullet for warnings as errors, and another saying the BDD test report was dropped for lack of time.
+README, failure handling: the trade-off now says plainly that failure handling was out of scope by your decision, but the AI implemented a minimal version anyway. It describes what that version does (skip the cycle, print cycle failed, keep running, 800 ms timeout) and that no scenario covers it.
+Your infrastructure text was in RAW.md, not the README, so I turned it into a new Infrastructure and life-cycle management section, placed before "Running the program". It maps your points onto the assignment's topics: Nix/NixOS with nixos-anywhere for updates and patching, the anomaly-only Grafana dashboard for observability, and Nebula + SOPS for security.
+
+I fixed the typos and added three small details you didn't write:
+
+The update mechanism covers both the EMS and the OS.
+Nebula connects the devices to the back office.
+The dashboard shows the few devices that need attention rather than all 500.
+Check that those match what you meant.
+
+Nothing is committed.
 
